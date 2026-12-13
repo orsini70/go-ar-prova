@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>GO – Il Codice di Impatto · Realtà aumentata</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Condensed:wght@700&family=Cormorant+Garamond:ital,wght@1,500;1,600&display=swap" rel="stylesheet">
+<script src="https://aframe.io/releases/1.5.0/aframe.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/mind-ar@1.2.5/dist/mindar-image-aframe.prod.js"></script>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #0b1030; font-family: "Barlow", sans-serif; color: #fff; }
+  #inizio { position: fixed; inset: 0; z-index: 20; display: flex; flex-direction: column; align-items: center; justify-content: center;
+    padding: 28px; text-align: center; background: linear-gradient(160deg, #0a3d91 0%, #3a2a9a 55%, #6a2a9e 100%); }
+  #inizio .go { font: 700 110px/0.9 "Barlow Condensed", sans-serif; letter-spacing: 2px; }
+  #inizio .titolo { font: 700 28px/1.1 "Barlow Condensed", sans-serif; letter-spacing: 3px; margin-top: 6px; }
+  #inizio p { font-size: 17px; line-height: 1.45; max-width: 320px; margin: 22px 0 14px; opacity: .95; }
+  #nome { font: 500 20px "Barlow", sans-serif; text-align: center; width: 260px; max-width: 80%; padding: 14px 16px; border: 0; border-radius: 14px;
+    color: #1c2466; background: #fff; margin-bottom: 22px; outline: none; }
+  button { font: 700 24px "Barlow Condensed", sans-serif; letter-spacing: 2px; color: #24308f; background: #fff; border: 0;
+    border-radius: 40px; padding: 16px 54px; box-shadow: 0 10px 30px rgba(0,0,0,.3); }
+  button:disabled { opacity: .6; }
+  #guida { position: fixed; left: 0; right: 0; bottom: calc(24px + env(safe-area-inset-bottom)); z-index: 10; display: none; justify-content: center; pointer-events: none; }
+  #guida span { background: rgba(10, 20, 70, .78); padding: 12px 22px; border-radius: 30px; font-size: 16px; font-weight: 500; text-align: center; margin: 0 16px; }
+  #guida.trovato span { background: rgba(30, 140, 90, .85); }
+  #errore { position: fixed; inset: 0; z-index: 30; display: none; align-items: center; justify-content: center; padding: 32px; text-align: center;
+    background: #1a1f5c; font-size: 18px; line-height: 1.5; }
+</style>
+</head>
+<body>
+
+<div id="inizio">
+  <div class="go">GO</div>
+  <div class="titolo">IL CODICE DI IMPATTO</div>
+  <p>Scrivi il tuo nome, poi inquadra il libro:<br>la copertina, il retro o la pagina della dedica.</p>
+  <input id="nome" type="text" placeholder="Il tuo nome" maxlength="24" autocomplete="given-name" autocapitalize="words">
+  <button id="via">INIZIA</button>
+</div>
+
+<div id="guida"><span id="guidaTesto">Inquadra il libro, in buona luce</span></div>
+<div id="errore"></div>
+
+<a-scene id="scena"
+  mindar-image="imageTargetSrc: ./targets.mind; autoStart: false; uiLoading: no; uiScanning: no; uiError: no; filterMinCF: 0.0001; filterBeta: 0.001; warmupTolerance: 3; missTolerance: 10"
+  color-space="sRGB" renderer="colorManagement: true" vr-mode-ui="enabled: false" device-orientation-permission-ui="enabled: false">
+  <a-assets timeout="2500">
+    <video id="video1" preload="metadata" playsinline webkit-playsinline crossorigin="anonymous"></video>
+    <video id="video2" preload="metadata" playsinline webkit-playsinline crossorigin="anonymous"></video>
+  </a-assets>
+  <a-camera position="0 0 0" look-controls="enabled: false"></a-camera>
+
+  <!-- Bersaglio 0: copertina 1 (fronte) -->
+  <a-entity id="bersaglio1" mindar-image-target="targetIndex: 0">
+    <a-plane id="velo1" width="1" height="1.555" color="#3a2a9a" opacity="0.35" visible="false"></a-plane>
+    <a-video id="schermo1" src="#video1" width="1" height="0.5625" position="0 0 0.01" visible="false"></a-video>
+  </a-entity>
+
+  <!-- Bersaglio 1: copertina 2 (retro) -->
+  <a-entity id="bersaglio2" mindar-image-target="targetIndex: 1">
+    <a-plane id="velo2" width="1" height="1.778" color="#0a3d91" opacity="0.35" visible="false"></a-plane>
+    <a-video id="schermo2" src="#video2" width="1" height="0.5625" position="0 0 0.01" visible="false"></a-video>
+  </a-entity>
+
+  <!-- Bersaglio 2: pagina della dedica -->
+  <a-entity id="bersaglio3" mindar-image-target="targetIndex: 2">
+    <a-plane id="foglio" width="0.86" height="0.6" position="0 0.01 0.005" material="shader: flat; transparent: true; opacity: 0"></a-plane>
+  </a-entity>
+</a-scene>
+
+<script>
+  /* ---------- Impostazioni ---------- */
+  const VIDEO = { 1: "video1.mp4", 2: "video2.mp4" };      // i video si aggiungono mettendo i file nella cartella
+  const ALTEZZA = { 1: 1.555, 2: 1.778 };                  // altezza della copertina rispetto alla larghezza
+  const NOMI = { 1: "Copertina riconosciuta ✓", 2: "Retro riconosciuto ✓", 3: "Pagina della dedica riconosciuta ✓" };
+  const PAUSA_NUOVA_FRASE = 4000;                          // millisecondi lontano dalla pagina prima di cambiare frase
+
+  const scena = document.getElementById("scena");
+  const guida = document.getElementById("guida");
+  const guidaTesto = document.getElementById("guidaTesto");
+  const campoNome = document.getElementById("nome");
+  let frasi = [];
+  let nome = "";
+
+  /* ---------- Nome: dal link dell'app (?nome=...) oppure dalla casella ---------- */
+  const dalLink = new URLSearchParams(location.search).get("nome");
+  campoNome.value = (dalLink || localStorage.getItem("go_nome") || "").trim();
+
+  function mostraErrore(testo) {
+    const e = document.getElementById("errore");
+    e.textContent = testo; e.style.display = "flex";
+  }
+
+  /* ---------- Frasi: mai la stessa due volte finché non sono state viste tutte ---------- */
+  fetch("frasi.json").then(r => r.json()).then(d => { frasi = d.frasi; });
+
+  function prossimaFrase() {
+    const chiave = "go_frasi_viste_" + nome.toLowerCase();
+    let viste = [];
+    try { viste = JSON.parse(localStorage.getItem(chiave)) || []; } catch (e) {}
+    if (viste.length >= frasi.length) viste = [];
+    const libere = [];
+    for (let i = 0; i < frasi.length; i++) if (!viste.includes(i)) libere.push(i);
+    const scelta = libere[Math.floor(Math.random() * libere.length)];
+    viste.push(scelta);
+    localStorage.setItem(chiave, JSON.stringify(viste));
+    return frasi[scelta];
+  }
+
+  /* ---------- Dedica: scritta su un foglio trasparente appoggiato alla pagina ---------- */
+  const tela = document.createElement("canvas");
+  tela.width = 1376; tela.height = 960;
+  let trama = null;
+
+  function disegnaDedica(frase) {
+    const c = tela.getContext("2d");
+    const W = tela.width, H = tela.height;
+    c.clearRect(0, 0, W, H);
+    c.textAlign = "center"; c.textBaseline = "middle";
+    const righe = frase.split("\n").map(r => r.trim()).filter(Boolean);
+
+    // Il corpo del testo si adatta alla frase più lunga
+    let corpo = 104;
+    const fontFrase = px => `italic 600 ${px}px "Cormorant Garamond", Georgia, serif`;
+    c.font = fontFrase(corpo);
+    const larga = Math.max(...righe.map(r => c.measureText(r).width));
+    if (larga > W * 0.92) corpo = Math.floor(corpo * W * 0.92 / larga);
+    const interlinea = corpo * 1.22;
+    const corpoNome = Math.min(corpo * 1.25, 130);
+    const altezzaTotale = corpoNome * 1.5 + righe.length * interlinea;
+    let y = (H - altezzaTotale) / 2 + corpoNome / 2;
+
+    c.fillStyle = "#1f3a6e";
+    c.font = `700 ${corpoNome}px "Barlow Condensed", "Barlow", sans-serif`;
+    c.fillText(nome + ",", W / 2, y);
+    y += corpoNome * 0.5 + corpoNome * 0.5 + interlinea / 2;
+
+    c.fillStyle = "#26334d";
+    c.font = fontFrase(corpo);
+    for (const r of righe) { c.fillText(r, W / 2, y); y += interlinea; }
+
+    if (trama) trama.needsUpdate = true;
+  }
+
+  function preparaFoglio() {
+    const maglia = document.getElementById("foglio").getObject3D("mesh");
+    trama = new THREE.CanvasTexture(tela);
+    if ("colorSpace" in trama) trama.colorSpace = THREE.SRGBColorSpace;
+    maglia.material = new THREE.MeshBasicMaterial({ map: trama, transparent: true, toneMapped: false });
+  }
+
+  /* ---------- Copertine: video se c'è, altrimenti un velo colorato di conferma ---------- */
+  const videoPronto = {};
+  for (const n of [1, 2]) {
+    const v = document.getElementById("video" + n);
+    const schermo = document.getElementById("schermo" + n);
+    v.addEventListener("loadedmetadata", () => {
+      videoPronto[n] = true;
+      const r = v.videoHeight / v.videoWidth;
+      let w = 1, h = r;
+      if (h > ALTEZZA[n]) { h = ALTEZZA[n]; w = h / r; }
+      schermo.setAttribute("width", w); schermo.setAttribute("height", h);
+    });
+    // Il video si carica solo se il file esiste davvero nella cartella
+    fetch(VIDEO[n], { method: "HEAD" }).then(r => { if (r.ok) v.src = VIDEO[n]; }).catch(() => {});
+
+    const b = document.getElementById("bersaglio" + n);
+    b.addEventListener("targetFound", () => {
+      trovato(n);
+      if (videoPronto[n]) { schermo.setAttribute("visible", true); v.play(); }
+      else document.getElementById("velo" + n).setAttribute("visible", true);
+    });
+    b.addEventListener("targetLost", () => {
+      perso();
+      schermo.setAttribute("visible", false);
+      document.getElementById("velo" + n).setAttribute("visible", false);
+      v.pause();
+    });
+  }
+
+  let ultimaUscita = 0, fraseMostrata = false;
+  const b3 = document.getElementById("bersaglio3");
+  b3.addEventListener("targetFound", () => {
+    trovato(3);
+    if (!frasi.length) return;
+    if (!fraseMostrata || Date.now() - ultimaUscita > PAUSA_NUOVA_FRASE) {
+      disegnaDedica(prossimaFrase()); fraseMostrata = true;
+    }
+  });
+  b3.addEventListener("targetLost", () => { perso(); ultimaUscita = Date.now(); });
+
+  function trovato(n) { guida.classList.add("trovato"); guidaTesto.textContent = NOMI[n]; }
+  function perso() { guida.classList.remove("trovato"); guidaTesto.textContent = "Inquadra il libro, in buona luce"; }
+
+  /* ---------- Avvio ---------- */
+  document.getElementById("via").addEventListener("click", async (ev) => {
+    nome = campoNome.value.trim();
+    if (!nome) { campoNome.focus(); campoNome.placeholder = "Scrivi qui il tuo nome"; return; }
+    nome = nome.charAt(0).toUpperCase() + nome.slice(1);
+    localStorage.setItem("go_nome", nome);
+    campoNome.blur();
+    ev.target.disabled = true; ev.target.textContent = "UN ATTIMO…";
+    // Il tocco sblocca l'audio dei video su iPhone e Android
+    for (const n of [1, 2]) {
+      const v = document.getElementById("video" + n);
+      if (v.src) { try { await v.play(); v.pause(); v.currentTime = 0; } catch (e) {} }
+    }
+    try { await Promise.all([document.fonts.load('italic 600 80px "Cormorant Garamond"'), document.fonts.load('700 80px "Barlow Condensed"')]); } catch (e) {}
+    const parti = () => { preparaFoglio(); scena.systems["mindar-image-system"].start(); };
+    if (scena.hasLoaded) parti(); else scena.addEventListener("loaded", parti);
+  });
+
+  scena.addEventListener("arReady", () => {
+    document.getElementById("inizio").style.display = "none";
+    guida.style.display = "flex";
+  });
+  scena.addEventListener("arError", () => {
+    mostraErrore("Per la realtà aumentata serve la fotocamera. Apri di nuovo la pagina e tocca «Consenti» quando il telefono chiede l'uso della fotocamera.");
+  });
+</script>
+</body>
+</html>
