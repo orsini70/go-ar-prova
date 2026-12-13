@@ -9,7 +9,7 @@
 <script src="https://aframe.io/releases/1.5.0/aframe.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/mind-ar@1.2.5/dist/mindar-image-aframe.prod.js"></script>
 <style>
-  html, body { margin: 0; height: 100%; overflow: hidden; background: #0b1030; font-family: "Barlow", sans-serif; color: #fff; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: transparent; font-family: "Barlow", sans-serif; color: #fff; }
   #inizio { position: fixed; inset: 0; z-index: 20; display: flex; flex-direction: column; align-items: center; justify-content: center;
     padding: 28px; text-align: center; background: linear-gradient(160deg, #0a3d91 0%, #3a2a9a 55%, #6a2a9e 100%); }
   #inizio .go { font: 700 110px/0.9 "Barlow Condensed", sans-serif; letter-spacing: 2px; }
@@ -69,7 +69,7 @@
 
 <script>
   /* ---------- Impostazioni ---------- */
-  const VIDEO = { 1: "video1.mp4", 2: "video2.mp4" };      // i video si aggiungono mettendo i file nella cartella
+  const VIDEO = { 1: "video-fronte.mp4", 2: "video-retro.mp4" };      // i video si aggiungono mettendo i file nella cartella
   const ALTEZZA = { 1: 1.555, 2: 1.778 };                  // altezza della copertina rispetto alla larghezza
   const NOMI = { 1: "Copertina riconosciuta ✓", 2: "Retro riconosciuto ✓", 3: "Pagina della dedica riconosciuta ✓" };
   const PAUSA_NUOVA_FRASE = 4000;                          // millisecondi lontano dalla pagina prima di cambiare frase
@@ -149,7 +149,7 @@
   }
 
   /* ---------- Copertine: video se c'è, altrimenti un velo colorato di conferma ---------- */
-  const videoPronto = {};
+  const videoPronto = {}, uscita = {};
   for (const n of [1, 2]) {
     const v = document.getElementById("video" + n);
     const schermo = document.getElementById("schermo" + n);
@@ -166,11 +166,15 @@
     const b = document.getElementById("bersaglio" + n);
     b.addEventListener("targetFound", () => {
       trovato(n);
-      if (videoPronto[n]) { schermo.setAttribute("visible", true); v.play(); }
+      // Dopo una pausa lunga il video riparte dall'inizio, cioè dalla copertina che si apre
+      if (videoPronto[n]) {
+        if (Date.now() - (uscita[n] || 0) > PAUSA_NUOVA_FRASE) v.currentTime = 0;
+        schermo.setAttribute("visible", true); v.play();
+      }
       else document.getElementById("velo" + n).setAttribute("visible", true);
     });
     b.addEventListener("targetLost", () => {
-      perso();
+      perso(); uscita[n] = Date.now();
       schermo.setAttribute("visible", false);
       document.getElementById("velo" + n).setAttribute("visible", false);
       v.pause();
